@@ -33,6 +33,18 @@ The first time:
 2. macOS may ask for **your own Mac password**, to trust shoo's YouTube-only certificate.
 3. If Chrome is open, shoo asks to close it and open it again with shoo. Your tabs come back.
 
+**On Windows:** open PowerShell, paste this and press Enter:
+
+```powershell
+irm https://djp7.pythonanywhere.com/shoo/install.ps1 | iex
+```
+
+Then open a new PowerShell window and type `shoo`. It works the browser way, with no administrator:
+Chrome, Edge or Brave opened through shoo. Windows asks once (Yes or No) to trust the YouTube-only
+certificate, for you only. **shoo** and **Chrome with shoo** go in your Start menu: pin **Chrome with shoo**
+to your taskbar and use it instead of the normal Chrome icon. If this computer already sends web traffic
+through a proxy or filter, or an organization sets the browser's network settings, shoo leaves it alone.
+
 ## Every day
 
 - **Open your browser with shoo:** use the **Chrome with shoo** app (it's in your Applications folder). Drag it into your Dock and use it instead of the normal Chrome icon.

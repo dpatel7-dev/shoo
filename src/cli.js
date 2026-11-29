@@ -18,6 +18,8 @@ const ok = (s) => A.paint(s, { fg: '#8fd4a0' });
 const bad = (s) => A.paint(s, { fg: '#ff9a8a' });
 const bold = (s) => A.paint(s, { bold: true });
 const MAC = process.platform === 'darwin';
+const WIN = process.platform === 'win32';
+const OK = MAC || WIN; // on Windows: the browser way (Chrome, Edge or Brave opened through shoo)
 
 const HELP = `
   shoo: blocks ads. Google's full-page ads, banners, pop-ups, trackers, and
@@ -91,7 +93,7 @@ async function waitForAgent(port, ms = 8000) {
 }
 
 function needMac() {
-  if (!MAC) throw new Error('shoo works on macOS for now.');
+  if (!OK) throw new Error('shoo works on macOS and Windows for now.');
 }
 
 async function on({ confirm = true, wholeMac = false } = {}) {
@@ -108,9 +110,9 @@ async function on({ confirm = true, wholeMac = false } = {}) {
       out(`  When you turn it on, shoo will:`);
       out(`    1. Block ads and trackers in Chrome ${dim('(or Edge, or Brave) when you open it through shoo')}`);
       out(`    2. Take the ads out of YouTube ${dim('(with a certificate that works for YouTube only)')}`);
-      out(`    3. Add "shoo" and "Chrome with shoo" to your Applications folder`);
+      out(`    3. Add "shoo" and "Chrome with shoo" to your ${WIN ? 'Start menu' : 'Applications folder'}`);
       out('');
-      out(`  ${dim('No administrator needed. macOS may ask for your own Mac password once.')}`);
+      out(`  ${dim(WIN ? 'No administrator needed. Windows asks once (Yes or No) about the YouTube-only certificate.' : 'No administrator needed. macOS may ask for your own Mac password once.')}`);
     }
     out(`  ${dim('Turn it off any time with:')} shoo off`);
     out('');
@@ -121,7 +123,7 @@ async function on({ confirm = true, wholeMac = false } = {}) {
   out(`  ${ok('✓')} Blocking ${bold(r.blocked.toLocaleString('en-US'))} ad and tracker addresses${wholeMac ? ' for the whole Mac' : ''}`);
   out(r.youtube ? `  ${ok('✓')} Taking the ads out of YouTube` : `  ${dim('–')} YouTube video ads: skipped ${dim('(see above)')}`);
   await waitForAgent(state.port);
-  out(`  ${ok('✓')} "shoo" and "${r.browser ? r.browser.short : 'Chrome'} with shoo" are in your Applications folder`);
+  out(`  ${ok('✓')} "shoo" and "${r.browser ? r.browser.short : 'Chrome'} with shoo" are in your ${WIN ? 'Start menu' : 'Applications folder'}`);
   out('');
   return true;
 }
@@ -140,21 +142,21 @@ async function browser(id, { fromApp = false } = {}) {
   if (r.result === 'needs-restart') {
     const name = r.browser.short;
     const yes = fromApp
-      ? require('./mac').dialog(`${name} is open without shoo, so its ads aren't blocked. Close it and open it again with shoo? Your tabs come back.`, ['Not now', `Reopen ${name}`]) === `Reopen ${name}`
+      ? require('./sys').dialog(`${name} is open without shoo, so its ads aren't blocked. Close it and open it again with shoo? Your tabs come back.`, ['Not now', `Reopen ${name}`]) === `Reopen ${name}`
       : await ask(`  ${name} is open without shoo. Close it and open it again with shoo? Your tabs come back. ${dim('(Y/n)')} `);
     if (!yes) { if (!fromApp) out(`\n  Okay. Next time, open ${name} with the "${name} with shoo" app.\n`); return; }
     r = await Control.openBrowser({ id, restart: true });
   }
-  if (!fromApp) out(`  ${ok('✓')} ${r.browser.short} is ${r.result === 'focused' ? 'already open with shoo' : 'opening with shoo'}. ${dim('Keep "' + r.browser.short + ' with shoo" in your Dock: it\'s in your Applications folder.')}\n`);
+  if (!fromApp) out(`  ${ok('✓')} ${r.browser.short} is ${r.result === 'focused' ? 'already open with shoo' : 'opening with shoo'}. ${dim(WIN ? 'Pin "' + r.browser.short + ' with shoo" to your taskbar: it\'s in your Start menu.' : 'Keep "' + r.browser.short + ' with shoo" in your Dock: it\'s in your Applications folder.')}\n`);
 }
 
 async function ensureAgent(port) {
   if (await agentUp(port)) {
     const v = await get(port, '/version');
-    if (v && v.status === 200 && v.body.trim() !== Control.VERSION) { require('./mac').restartAgent(); await waitForAgent(port); }
+    if (v && v.status === 200 && v.body.trim() !== Control.VERSION) { require('./sys').restartAgent(); await waitForAgent(port); }
     return;
   }
-  require('./mac').startAgent(process.execPath, path.join(Control.APP, 'bin', 'shoo.js'), Control.file('shoo.log'));
+  require('./sys').startAgent(process.execPath, path.join(Control.APP, 'bin', 'shoo.js'), Control.file('shoo.log'));
   await waitForAgent(port);
 }
 
@@ -162,7 +164,7 @@ async function ensureAgent(port) {
 async function dashboard(port) {
   const url = `http://127.0.0.1:${port}/`;
   const state = Control.load();
-  if (MAC && state.on) {
+  if (OK && state.on) {
     try {
       const r = await Control.openBrowser({ url, asApp: true });
       if (r.result !== 'needs-restart') return true;
@@ -173,7 +175,7 @@ async function dashboard(port) {
 
 async function open({ fromApp = false } = {}) {
   if (!fromApp) intro();
-  if (!MAC) { out(`  ${bad('shoo works on macOS for now.')}\n`); return; }
+  if (!OK) { out(`  ${bad('shoo works on macOS and Windows for now.')}\n`); return; }
   let state = Control.load();
   if (!state.on && !fromApp) {
     if (!(await on())) return;
@@ -184,7 +186,7 @@ async function open({ fromApp = false } = {}) {
   Control.makeApps(); // keep the apps up to date (and back, if they were deleted)
   const opened = await dashboard(state.port);
   if (!fromApp) {
-    out(opened ? `  ${ok('✓')} shoo's window is open. ${dim('Next time: open the shoo app (Spotlight: type shoo), or type shoo here.')}` : `  Open this in your browser: ${bold(`http://127.0.0.1:${state.port}/`)}`);
+    out(opened ? `  ${ok('✓')} shoo's window is open. ${dim(WIN ? 'Next time: open shoo from the Start menu, or type shoo here.' : 'Next time: open the shoo app (Spotlight: type shoo), or type shoo here.')}` : `  Open this in your browser: ${bold(`http://127.0.0.1:${state.port}/`)}`);
     out('');
   }
 }
@@ -221,7 +223,7 @@ function update() {
     ? spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', `irm ${url} | iex`], { stdio: 'inherit' })
     : spawnSync('sh', ['-c', `curl -fsSL "${url}" | sh`], { stdio: 'inherit' });
   if (r.status !== 0) throw new Error('The update did not finish. Your current version still works.');
-  if (MAC && Control.load().on) require('./mac').restartAgent();
+  if (OK && Control.load().on) require('./sys').restartAgent();
 }
 
 async function uninstall() {
@@ -230,10 +232,10 @@ async function uninstall() {
     out('  Turning shoo off first (macOS will ask for an administrator\'s password)...');
     await Control.turnOff();
   }
-  if (MAC) {
-    out('  Removing the YouTube-only certificate (macOS may ask for your password)...');
+  if (OK) {
+    out(`  Removing the YouTube-only certificate (${WIN ? 'Windows asks Yes or No' : 'macOS may ask for your password'})...`);
     Control.forgetTrust();
-    require('./mac').stopAgent();
+    require('./sys').stopAgent();
     Control.removeApps();
   }
   let launcher = '';

@@ -6,7 +6,9 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const Hosts = require('./hosts');
-const Mac = require('./mac');
+const Mac = require('./sys');
+const WIN = process.platform === 'win32';
+const HERE = WIN ? 'This computer' : 'This Mac';
 const CA = require('./ca');
 const Browsers = require('./browsers');
 
@@ -100,7 +102,7 @@ function blockedCount() {
 function status() {
   const state = load();
   const authority = fs.existsSync(file('youtube-only-ca.pem')) ? CA.loadAuthority(home()) : null;
-  const browsers = process.platform === 'darwin' ? usableBrowsers() : [];
+  const browsers = process.platform === 'darwin' || WIN ? usableBrowsers() : [];
   const chosen = Browsers.find(state.browser) || browsers[0] || null;
   return {
     version: VERSION,
@@ -108,7 +110,7 @@ function status() {
     mode: state.mode,
     managed: !!state.managed,
     blocked: state.mode === 'mac' ? blockedCount() : state.on ? state.listCount : 0,
-    browser: chosen ? { id: chosen.id, name: chosen.short, state: process.platform === 'darwin' ? Browsers.state(chosen, browserPacUrl(state)) : 'off' } : null,
+    browser: chosen ? { id: chosen.id, name: chosen.short, state: process.platform === 'darwin' || WIN ? Browsers.state(chosen, browserPacUrl(state)) : 'off' } : null,
     browsers: browsers.map((b) => ({ id: b.id, name: b.short })),
     youtube: state.on && state.youtube,
     youtubeWhy: (state.youtubePaused && state.pauseWhy) || state.note,
@@ -137,7 +139,8 @@ function writeScript(text) {
  */
 function preflight(state, mode = 'mac') {
   const checks = Mac.checkMac(pacUrl(state));
-  if (!checks.mac) throw new Error('shoo works on macOS for now.');
+  if (!checks.mac) throw new Error('shoo works on macOS and Windows for now.');
+  if (WIN && mode === 'mac') throw new Error('On Windows, shoo blocks ads in Chrome, Edge or Brave opened through shoo (no administrator needed). Type: shoo on');
   if (checks.managed && mode === 'mac') {
     const e = new Error(`This Mac is managed by an organization (like a school): ${checks.managedWhy}. shoo won't change its settings, so blocking ads in every app stays off. shoo still blocks ads in Chrome without touching anything: type shoo on`);
     e.managed = true;
@@ -187,15 +190,15 @@ async function turnOnBrowser({ youtube = true, say = () => {} } = {}) {
   const state = load();
   const checks = preflight(state, 'browser');
   if (checks.proxy) {
-    throw new Error(`This Mac sends web traffic through a filter or proxy (${checks.proxyWhere.join(', ')}), often set up by a school or a parent. Opening your browser through shoo would go around it, so shoo won't.`);
+    throw new Error(`${HERE} sends web traffic through a filter or proxy (${checks.proxyWhere.join(', ')}), often set up by a school or a parent. Opening your browser through shoo would go around it, so shoo won't.`);
   }
-  if (!Browsers.installed().length) throw new Error('shoo works with Google Chrome, Microsoft Edge or Brave, and none of them is in your Applications folder.');
+  if (!Browsers.installed().length) throw new Error(`shoo works with Google Chrome, Microsoft Edge or Brave, and none of them is ${WIN ? 'installed' : 'in your Applications folder'}.`);
   const usable = usableBrowsers();
   if (!usable.length) {
-    throw new Error(`Your school (or whoever manages this Mac) controls ${Browsers.installed().map((b) => b.short).join(' and ')}'s network settings, so shoo can't block ads in it without going around them. It won't.`);
+    throw new Error(`Your school (or whoever manages this ${WIN ? 'computer' : 'Mac'}) controls ${Browsers.installed().map((b) => b.short).join(' and ')}'s network settings, so shoo can't block ads in it without going around them. It won't.`);
   }
   state.managed = checks.managed;
-  if (checks.managed) say('This Mac is managed by a school or company. shoo won\'t touch any of its settings: it only works inside your browser, and the school\'s filters still apply.');
+  if (checks.managed) say(`${HERE} is managed by a school or company. shoo won't touch any of its settings: it only works inside your browser, and the school's filters still apply.`);
   state.note = '';
   say('Getting the list of ad and tracker addresses...');
   const list = await getList(!state.listUpdated || Date.now() - Date.parse(state.listUpdated) > 7 * 864e5);
@@ -207,11 +210,11 @@ async function turnOnBrowser({ youtube = true, say = () => {} } = {}) {
 
   let youtubeOk = youtube;
   if (youtubeOk && !trusted(authority)) {
-    say('macOS will ask for your own Mac password (not an administrator\'s) to trust shoo\'s YouTube-only certificate.');
+    say(WIN ? 'Windows will ask (Yes or No) to trust shoo\'s YouTube-only certificate, for you only.' : 'macOS will ask for your own Mac password (not an administrator\'s) to trust shoo\'s YouTube-only certificate.');
     state.userTrust = Mac.trustAsUser(authority.file) || state.userTrust;
     if (!trusted(authority)) {
       youtubeOk = false;
-      state.note = 'macOS didn\'t trust shoo\'s YouTube-only certificate, so YouTube ads aren\'t being blocked. Turn shoo off and on again to try once more.';
+      state.note = (WIN ? 'Windows' : 'macOS') + ' didn\'t trust shoo\'s YouTube-only certificate, so YouTube ads aren\'t being blocked. Turn shoo off and on again to try once more.';
       say(state.note);
     }
   }
@@ -306,7 +309,7 @@ async function turnOnMac({ youtube = true, say = () => {} } = {}) {
  */
 async function turnOff() {
   const state = load();
-  if (process.platform !== 'darwin') throw new Error('shoo works on macOS for now.');
+  if (process.platform !== 'darwin' && !WIN) throw new Error('shoo works on macOS and Windows for now.');
   if (state.mode !== 'mac') {
     state.on = false;
     save(state);
