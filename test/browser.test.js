@@ -67,7 +67,7 @@ test('the blocker stops listed addresses and lets everything else through', asyn
   site.close();
 });
 
-test('the apps shoo puts in Applications', () => {
+test('the apps shoo puts in Applications', { skip: process.platform === 'win32' && 'Mac apps (Windows gets Start menu shortcuts)' }, () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'shoo-apps-'));
   const was = process.env.HOME;
   process.env.HOME = home;

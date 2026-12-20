@@ -60,7 +60,7 @@ test('the authority is kept privately on disk and reused', () => {
   const a = CA.loadAuthority(dir);
   const b = CA.loadAuthority(dir);
   assert.strictEqual(a.cert, b.cert);
-  assert.strictEqual(fs.statSync(path.join(dir, 'youtube-only-ca.key')).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') assert.strictEqual(fs.statSync(path.join(dir, 'youtube-only-ca.key')).mode & 0o777, 0o600); // (Windows keeps it to you by your user folder's own permissions)
   assert.match(a.fingerprint, /^[0-9A-F]{40}$/);
   fs.rmSync(dir, { recursive: true, force: true });
 });

@@ -18,7 +18,7 @@ function fakeMac(over) {
   Mac.checkMac = () => ({ mac: true, version: '15.1', managed: false, managedWhy: '', proxy: false, proxyWhere: [], admin: false, services: ['Wi-Fi'], ...over });
 }
 
-test('a managed Mac: the whole-Mac way is refused, the browser way is allowed', () => {
+test('a managed Mac: the whole-Mac way is refused, the browser way is allowed', { skip: process.platform === 'win32' && 'Mac only' }, () => {
   fakeMac({ managed: true, managedWhy: 'it is enrolled in device management (MDM)' });
   const state = Control.load();
   assert.throws(() => Control.preflight(state, 'mac'), /managed by an organization.*stays off.*shoo on/s);
@@ -26,7 +26,7 @@ test('a managed Mac: the whole-Mac way is refused, the browser way is allowed', 
   assert.strictEqual(checks.managed, true);
 });
 
-test('a browser whose network settings the school controls is left alone', () => {
+test('a browser whose network settings the school controls is left alone', { skip: process.platform === 'win32' && 'Mac only' }, () => {
   const real = { installed: Browsers.installed, policy: Mac.browserProxyPolicy };
   Browsers.installed = () => Browsers.LIST.slice(0, 2); // Chrome and Edge
   Mac.browserProxyPolicy = (bundle) => bundle === 'com.google.Chrome';
