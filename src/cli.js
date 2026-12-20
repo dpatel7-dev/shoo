@@ -242,7 +242,7 @@ async function uninstall() {
   try { launcher = fs.readFileSync(Control.file('launcher'), 'utf8').trim(); } catch { /* not from the installer */ }
   if (launcher && /shoo(\.cmd)?$/.test(launcher)) fs.rmSync(launcher, { force: true });
   // everything, including the YouTube-only certificate's key
-  fs.rmSync(Control.home(), { recursive: true, force: true });
+  gone(Control.home());
   out('  shoo is uninstalled. Browsers you opened with shoo go back to normal next time you open them.');
 }
 
@@ -288,4 +288,11 @@ async function main(argv) {
   }
 }
 
+
+/** Delete a folder. Windows won't delete a program while it runs (this app's own node.exe, when it has
+ *  one): whatever is left goes a moment after it has finished. */
+function gone(dir) {
+  try { fs.rmSync(dir, { recursive: true, force: true }); return; } catch (e) { if (process.platform !== 'win32') throw e; }
+  require('child_process').spawn('cmd', ['/d', '/c', `ping -n 3 127.0.0.1 >nul & rmdir /s /q "${dir}"`], { detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true }).unref();
+}
 module.exports = { main, HELP };

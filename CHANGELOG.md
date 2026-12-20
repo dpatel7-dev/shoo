@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.4.1
+- Windows: uninstalling finishes even when it has its own copy of Node (Windows won't delete a program while it runs, so the last of it goes a moment after).
+
 ## 1.4.0
 - **shoo works on Windows**, the browser way (no administrator): it blocks ads and trackers, and YouTube's ads,
   in Chrome, Edge or Brave opened through shoo. Windows asks once (Yes or No) to trust the YouTube-only
